@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: usher-demo
+  profiles:
+    active: local
+
+server:
+  servlet:
+    context-path: /usher-demo

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:mvc="http://www.springframework.org/schema/mvc"
+       xsi:schemaLocation="
+        http://www.springframework.org/schema/beans
+        http://www.springframework.org/schema/beans/spring-beans.xsd
+        http://www.springframework.org/schema/mvc
+        http://www.springframework.org/schema/mvc/spring-mvc.xsd">
+
+    <!-- 1. 先将自定义拦截器配置为Spring Bean（两种方式：此处直接bean标签定义，也可注解@Component） -->
+    <bean id="UserInterceptor" class="com.springreport.usherdemo.utils.UserInterceptor"/>
+
+    <!-- 2. 注册拦截器（核心配置：<mvc:interceptors>） -->
+    <mvc:interceptors>
+
+        <!-- 方式2：精准拦截器（指定拦截/排除的URL路径，更常用） -->
+        <mvc:interceptor>
+            <!-- 配置需要拦截的URL路径（支持通配符：*单层路径，**多层路径） -->
+            <mvc:mapping path="/**"/> <!-- 拦截所有请求 -->
+            <!-- 配置需要排除的URL路径（优先级高于mapping，可选） -->
+            <mvc:exclude-mapping path="/login/**"/> <!-- 排除登录相关请求 -->
+            <mvc:exclude-mapping path="/static/**"/> <!-- 排除静态资源请求 -->
+            <!-- 引用自定义拦截器Bean -->
+            <ref bean="UserInterceptor"/>
+        </mvc:interceptor>
+    </mvc:interceptors>
+
+</beans>

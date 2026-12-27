@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 印象投票</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./config.js"></script>
+</head>
+<body>
+  <main class="stage">
+    <section class="poll-card" aria-labelledby="poll-question">
+      <header class="poll-header">
+        <h1 id="poll-question" class="question">过去一年，AI 对你来说更像什么？</h1>
+        <div class="click-counter" aria-live="polite">
+          已点击 <span id="total-clicks" class="counter-value">0</span> 次
+        </div>
+      </header>
+
+      <div class="poll-body">
+        <div class="vote-panel">
+          <ul id="option-list" class="option-list" role="list"></ul>
+          <button id="reset-btn" type="button" class="reset-btn">重置投票</button>
+        </div>
+
+        <div class="divider" aria-hidden="true"></div>
+
+        <div class="result-panel" aria-labelledby="result-title">
+          <h2 id="result-title" class="sr-only">实时投票结果</h2>
+          <div class="chart-area">
+            <div id="waiting" class="waiting">等待投票</div>
+            <div id="chart" class="chart" role="img" aria-label="各选项得票柱状图"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <div id="reset-modal" class="modal-backdrop" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title" aria-describedby="reset-modal-desc">
+        <h3 id="reset-modal-title">重置投票</h3>
+        <p id="reset-modal-desc">确定要清空所有选项的票数吗？该操作无法撤销。</p>
+        <div class="modal-actions">
+          <button id="cancel-reset" type="button" class="btn ghost">取消</button>
+          <button id="confirm-reset" type="button" class="btn danger">确认重置</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>

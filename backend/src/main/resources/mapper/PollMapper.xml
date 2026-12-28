@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.springreport.vote.mapper.PollMapper">
+
+    <resultMap id="PollOptionMap" type="com.springreport.vote.model.PollOption">
+        <id property="id" column="id"/>
+        <result property="prefix" column="option_prefix"/>
+        <result property="label" column="option_label"/>
+        <result property="shortLabel" column="short_label"/>
+        <result property="votes" column="votes"/>
+        <result property="sortOrder" column="sort_order"/>
+    </resultMap>
+
+    <sql id="optionColumns">
+        id, option_prefix, option_label, short_label, votes, sort_order
+    </sql>
+
+    <select id="findAll" resultMap="PollOptionMap">
+        SELECT <include refid="optionColumns"/>
+        FROM vote_option
+        ORDER BY sort_order ASC
+    </select>
+
+    <select id="findById" resultMap="PollOptionMap">
+        SELECT <include refid="optionColumns"/>
+        FROM vote_option
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insertOption" parameterType="com.springreport.vote.model.PollOption">
+        INSERT INTO vote_option (id, option_prefix, option_label, short_label, votes, sort_order)
+        VALUES (#{id}, #{prefix}, #{label}, #{shortLabel}, #{votes}, #{sortOrder})
+    </insert>
+
+    <update id="incrementVote">
+        UPDATE vote_option
+        SET votes = votes + 1
+        WHERE id = #{id}
+    </update>
+
+    <update id="resetVotes">
+        UPDATE vote_option
+        SET votes = 0
+    </update>
+
+    <select id="getMeta" resultType="java.lang.String">
+        SELECT meta_value
+        FROM poll_meta
+        WHERE meta_key = #{key}
+    </select>
+
+    <insert id="insertMeta">
+        INSERT INTO poll_meta (meta_key, meta_value)
+        VALUES (#{key}, #{value})
+    </insert>
+
+    <update id="updateMeta">
+        UPDATE poll_meta
+        SET meta_value = #{value}
+        WHERE meta_key = #{key}
+    </update>
+
+</mapper>

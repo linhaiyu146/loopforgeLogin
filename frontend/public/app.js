@@ -2,7 +2,7 @@
   'use strict';
 
   var config = window.__POLL_CONFIG__ || {};
-  var API_BASE = String(config.apiBase || '').replace(/\/+$/, '');
+  var API_BASE = String(config.apiBase === undefined ? '.' : config.apiBase).replace(/\/+$/, '');
   var BUMP_DURATION_MS = 220;
   var CONNECTION_TOAST_INTERVAL_MS = 15000;
 
@@ -43,6 +43,10 @@
   var resetInFlight = false;
   var eventSource = null;
 
+  function apiUrl(path) {
+    return API_BASE ? API_BASE + path : path;
+  }
+
   function request(path, options) {
     var requestOptions = Object.assign(
       {
@@ -52,7 +56,7 @@
       options || {},
     );
 
-    return fetch(API_BASE + path, requestOptions).then(function (response) {
+    return fetch(apiUrl(path), requestOptions).then(function (response) {
       return response
         .json()
         .catch(function () {
@@ -339,7 +343,7 @@
       eventSource.close();
     }
 
-    eventSource = new EventSource(API_BASE + '/api/events');
+    eventSource = new EventSource(apiUrl('/api/events'));
     eventSource.addEventListener('poll', function (event) {
       try {
         applyState(JSON.parse(event.data));

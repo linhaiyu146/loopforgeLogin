@@ -2,9 +2,23 @@
   'use strict';
 
   var config = window.__POLL_CONFIG__ || {};
-  var API_BASE = String(config.apiBase || 'http://localhost:3001').replace(/\/+$/, '');
+  var API_BASE = String(config.apiBase || '').replace(/\/+$/, '');
   var BUMP_DURATION_MS = 220;
   var CONNECTION_TOAST_INTERVAL_MS = 15000;
+
+  // 接口返回前先渲染默认内容，避免后端不可用时页面空白
+  var FALLBACK_STATE = {
+    question: '过去一年，AI 对你来说更像什么？',
+    options: [
+      { id: 'a', prefix: 'A', label: '玩具', shortLabel: '玩具', votes: 0 },
+      { id: 'b', prefix: 'B', label: '工具', shortLabel: '工具', votes: 0 },
+      { id: 'c', prefix: 'C', label: '同事', shortLabel: '同事', votes: 0 },
+      { id: 'd', prefix: 'D', label: '我已经有一个 AI 团队', shortLabel: 'AI 团队', votes: 0 },
+    ],
+    totalClicks: 0,
+    revision: -1,
+    updatedAt: '',
+  };
 
   var els = {
     question: document.getElementById('poll-question'),
@@ -382,6 +396,7 @@
     }
   });
 
+  applyState(FALLBACK_STATE, true);
   loadInitialState();
   connectEvents();
 })();

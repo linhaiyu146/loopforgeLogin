@@ -12,10 +12,13 @@ npm start
 
 ## 配置后端地址
 
-默认请求 `http://<当前主机名>:3001`。可通过以下方式覆盖：
+前端静态服务内置 `/api` 代理，默认把 `/api/*`（含 SSE）转发到 `http://127.0.0.1:3001`，页面默认请求同源 `/api`。因此无论通过 `localhost:8080` 还是平台转发的地址访问，页面都能正常调用后端，不会出现空白页。
 
-- URL 参数：`http://localhost:8080/?api=http://127.0.0.1:3001`
-- 修改 `public/config.js` 中的默认地址
+可通过以下方式覆盖：
+
+- 修改代理目标：设置环境变量 `BACKEND_URL=http://host:port` 后启动前端
+- 让前端直连后端：URL 参数 `?api=http://host:port`，或修改 `public/config.js`（后端需允许跨域）
+- 也可直接访问后端端口 `3001`（`GET /api/poll` 等）
 
 ## 交互说明
 

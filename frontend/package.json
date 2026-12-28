@@ -1,0 +1,13 @@
+{
+  "name": "ai-impression-vote-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static frontend and /api proxy for the AI impression live voting board",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

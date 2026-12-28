@@ -5,9 +5,18 @@ const http = require('node:http');
 const path = require('node:path');
 
 const publicDir = path.join(__dirname, 'public');
+const indexTemplatePath = path.join(publicDir, 'index.html');
 const port = Number(process.env.PORT || 8080);
 const host = process.env.HOST || '0.0.0.0';
 const backendBase = new URL(process.env.BACKEND_URL || 'http://127.0.0.1:3001');
+
+const DEFAULT_QUESTION = '过去一年，AI 对你来说更像什么？';
+const DEFAULT_OPTIONS = Object.freeze([
+  { id: 'a', prefix: 'A', label: '玩具', shortLabel: '玩具' },
+  { id: 'b', prefix: 'B', label: '工具', shortLabel: '工具' },
+  { id: 'c', prefix: 'C', label: '同事', shortLabel: '同事' },
+  { id: 'd', prefix: 'D', label: '我已经有一个 AI 团队', shortLabel: 'AI 团队' },
+]);
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -19,6 +28,167 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
 };
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => {
+    switch (character) {
+      case '&':
+        return '&amp;';
+      case '<':
+        return '&lt;';
+      case '>':
+        return '&gt;';
+      case '"':
+        return '&quot;';
+      default:
+        return '&#39;';
+    }
+  });
+}
+
+function normalizeState(rawState) {
+  const rawOptions = rawState && Array.isArray(rawState.options) ? rawState.options : [];
+  const options = DEFAULT_OPTIONS.map((definition) => {
+    const saved = rawOptions.find((item) => item && item.id === definition.id);
+    const votes = saved && Number.isFinite(saved.votes) ? Math.max(0, Math.floor(saved.votes)) : 0;
+    return { ...definition, votes };
+  });
+  return {
+    question: rawState && typeof rawState.question === 'string' ? rawState.question : DEFAULT_QUESTION,
+    options,
+    totalClicks: options.reduce((sum, option) => sum + option.votes, 0),
+  };
+}
+
+function renderOptionList(state) {
+  return state.options
+    .map((option) => {
+      const id = escapeHtml(option.id);
+      const prefix = escapeHtml(option.prefix);
+      const label = escapeHtml(option.label);
+      return [
+        '<li class="option-item">',
+        `<button type="button" class="option-btn" data-option-id="${id}" aria-label="投给 ${prefix} ${label}">`,
+        `<span class="option-label"><span class="option-prefix">${prefix}.</span><span class="option-text">${label}</span></span>`,
+        `<span class="option-count" data-option-id="${id}">${option.votes}</span>`,
+        '</button>',
+        '</li>',
+      ].join('');
+    })
+    .join('\n            ');
+}
+
+function renderChartColumns(state) {
+  const maxVotes = state.options.reduce((max, option) => Math.max(max, option.votes), 0);
+  return state.options
+    .map((option) => {
+      const heightPercent = maxVotes > 0 ? (option.votes / maxVotes) * 100 : 0;
+      const hasVotesClass = option.votes > 0 ? ' has-votes' : '';
+      const id = escapeHtml(option.id);
+      const prefix = escapeHtml(option.prefix);
+      const shortLabel = escapeHtml(option.shortLabel || option.label);
+      return [
+        `<div class="bar-col${hasVotesClass}" data-option-id="${id}">`,
+        `<div class="bar-area"><div class="bar-stack" style="height: ${heightPercent.toFixed(2)}%"><span class="bar-count">${option.votes}</span><div class="bar-fill"></div></div></div>`,
+        '<div class="bar-axis"></div>',
+        `<div class="bar-label"><span class="bar-prefix">${prefix}</span><span>${shortLabel}</span></div>`,
+        '</div>',
+      ].join('');
+    })
+    .join('\n              ');
+}
+
+function renderIndexHtml(template, rawState) {
+  const state = normalizeState(rawState);
+  const summary = state.options
+    .map((option) => `${option.prefix} ${option.label} ${option.votes} 票`)
+    .join('，');
+
+  return template
+    .replace(
+      /<h1 id="poll-question" class="question">[\s\S]*?<\/h1>/,
+      `<h1 id="poll-question" class="question">${escapeHtml(state.question)}</h1>`,
+    )
+    .replace(
+      /(<span id="total-clicks" class="counter-value">)\d*(<\/span>)/,
+      `$1${state.totalClicks}$2`,
+    )
+    .replace(
+      /<!-- SSR:OPTIONS:START -->[\s\S]*?<!-- SSR:OPTIONS:END -->/,
+      `<!-- SSR:OPTIONS:START -->\n            ${renderOptionList(state)}\n            <!-- SSR:OPTIONS:END -->`,
+    )
+    .replace(
+      /<div id="waiting" class="waiting[^"]*">/,
+      `<div id="waiting" class="waiting${state.totalClicks > 0 ? ' is-hidden' : ''}">`,
+    )
+    .replace(
+      /(<div id="chart" class="chart" role="img" aria-label=")[^"]*(")/,
+      `$1${escapeHtml(`各选项得票柱状图：${summary}`)}$2`,
+    )
+    .replace(
+      /<!-- SSR:CHART:START -->[\s\S]*?<!-- SSR:CHART:END -->/,
+      `<!-- SSR:CHART:START -->\n              ${renderChartColumns(state)}\n              <!-- SSR:CHART:END -->`,
+    );
+}
+
+function fetchBackendPoll() {
+  return new Promise((resolve) => {
+    const request = http.get(
+      {
+        protocol: backendBase.protocol,
+        hostname: backendBase.hostname,
+        port: backendBase.port || 80,
+        path: '/api/poll',
+        timeout: 1200,
+      },
+      (response) => {
+        let body = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk) => {
+          body += chunk;
+        });
+        response.on('end', () => {
+          try {
+            const parsed = JSON.parse(body);
+            resolve(parsed && Array.isArray(parsed.options) ? parsed : null);
+          } catch (error) {
+            resolve(null);
+          }
+        });
+      },
+    );
+    request.on('timeout', () => {
+      request.destroy();
+      resolve(null);
+    });
+    request.on('error', () => resolve(null));
+  });
+}
+
+function serveIndexHtml(req, res) {
+  fs.readFile(indexTemplatePath, 'utf8', (readError, template) => {
+    if (readError) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Failed to load index.html');
+      return;
+    }
+    fetchBackendPoll()
+      .then((state) => {
+        const html = renderIndexHtml(template, state);
+        const body = Buffer.from(html, 'utf8');
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': body.length,
+          'Cache-Control': 'no-store',
+        });
+        res.end(req.method === 'HEAD' ? undefined : body);
+      })
+      .catch(() => {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Failed to render index.html');
+      });
+  });
+}
 
 function proxyApiRequest(req, res) {
   const headers = { ...req.headers, host: backendBase.host };
@@ -88,7 +258,13 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const relativePath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  // 首页由服务端注入后端当前票数，保证即使页面脚本未执行也能看到后端数据
+  if (pathname === '/' || pathname === '/index.html') {
+    serveIndexHtml(req, res);
+    return;
+  }
+
+  const relativePath = pathname.replace(/^\/+/, '');
   const filePath = path.resolve(publicDir, relativePath);
   if (filePath !== publicDir && !filePath.startsWith(`${publicDir}${path.sep}`)) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });

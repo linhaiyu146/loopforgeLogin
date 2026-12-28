@@ -400,7 +400,10 @@
     }
   });
 
-  applyState(FALLBACK_STATE, true);
+  // 首页已由服务端注入当前票数；仅在未注入任何选项时才用兜底内容渲染，避免接口异常时覆盖已有数据
+  if (!els.optionList.children.length) {
+    applyState(FALLBACK_STATE, true);
+  }
   loadInitialState();
   connectEvents();
 })();

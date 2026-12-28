@@ -1,32 +1,59 @@
-# 投票大屏后端
+# 投票大屏后端（Spring Boot + MyBatis）
 
-Node.js 原生 `http` 实现，无第三方依赖，默认端口 `3001`。
+- JDK 17+、Maven 3.9+
+- 默认端口 `3001`
+- 默认 H2 文件数据库；可通过 `mysql` profile 切换 MySQL
+- MyBatis XML 映射位于 `src/main/resources/mapper/PollMapper.xml`
 
 ## 启动
 
 ```bash
-npm start   # 生产/普通启动
-npm run dev # 文件变更自动重启（Node 22+）
-npm test    # 运行测试
+mvn spring-boot:run
+# 或先打包再运行
+mvn -DskipTests package
+java -jar target/vote-backend-1.0.0.jar
 ```
+
+## 测试
+
+```bash
+mvn test
+```
+
+覆盖：健康检查、初始投票状态、投票累加、非法输入校验、重置与 revision 递增，并直接通过 JdbcTemplate 验证 `vote_option` / `poll_meta` 表写入。
 
 ## 接口
 
 - `GET /api/health` — 健康检查
-- `GET /api/poll` — 获取投票状态（题目、选项票数、总点击次数、revision、updatedAt）
+- `GET /api/poll` — 获取投票状态
 - `POST /api/vote` — 投票，Body：`{ "optionId": "a" }`
 - `POST /api/reset` — 重置全部票数
 - `GET /api/events` — SSE 事件流，事件名 `poll`，连接时先推送当前状态，之后每次投票/重置推送最新状态
 
-错误响应统一为 `{ "error": "CODE", "message": "说明" }`。
+## 数据库
 
-## 持久化
+`src/main/resources/schema.sql` 定义两张表：
 
-投票状态保存在 `data/poll.json`（可通过 `POLL_DATA_FILE` 修改）。写入采用临时文件 + 原子重命名，重启后自动恢复。
+- `vote_option`：`id`、`option_prefix`、`option_label`、`short_label`、`votes`、`sort_order`
+- `poll_meta`：`meta_key`、`meta_value`（题目、revision、updated_at）
 
-## 环境变量
+默认配置（`application.yaml`）：
 
-- `PORT`：监听端口，默认 `3001`
-- `HOST`：监听地址，默认 `0.0.0.0`
-- `POLL_DATA_FILE`：数据文件路径，默认 `data/poll.json`
-- `CORS_ORIGIN`：CORS 允许来源，默认 `*`
+```yaml
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/vote;MODE=MySQL;DATABASE_TO_LOWER=TRUE
+    username: sa
+```
+
+数据文件位于 `backend/data/vote.mv.db`，投过票后重启后端票数仍保留。
+
+切换 MySQL（`application-mysql.yaml`），支持环境变量覆盖：
+
+| 变量 | 默认值 |
+| --- | --- |
+| `MYSQL_URL` | `jdbc:mysql://127.0.0.1:3306/usher_vote?...&createDatabaseIfNotExist=true` |
+| `MYSQL_USERNAME` | `root` |
+| `MYSQL_PASSWORD` | 空 |
+
+启动方式：`mvn spring-boot:run -Dspring-boot.run.profiles=mysql`。

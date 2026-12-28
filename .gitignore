@@ -1,3 +1,5 @@
 node_modules/
-backend/data/*.json
-backend/data/*.tmp
+frontend/dist/
+backend/target/
+backend/data/
+*.log
